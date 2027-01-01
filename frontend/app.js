@@ -1267,6 +1267,16 @@ function bindEvents() {
     }
   });
 
+  document.addEventListener("keydown", (e) => {
+    if (e.key === "Escape") {
+      toggleStatesPopover(false);
+      ["pinsModal", "methodologyModal", "analyzerModal"].forEach((id) => {
+        const el = $(id);
+        if (el && !el.classList.contains("hidden")) closeModal(id);
+      });
+    }
+  });
+
   // Search debounce
   let searchTimer;
   $("searchInput").addEventListener("input", (e) => {
