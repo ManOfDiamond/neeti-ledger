@@ -206,7 +206,10 @@ const state = {
   pinnedStates: null, // null = use server default; array = user's cookie-saved list
   draftPinned: [],
   draftDistances: {},
+  currentPage: 1,
 };
+
+const PAGE_SIZE = 50;
 
 const $ = (id) => document.getElementById(id);
 
@@ -469,7 +472,8 @@ function updateScopeHeading() {
   }
 }
 
-async function loadDecisions() {
+async function loadDecisions(resetPagination = true) {
+  if (resetPagination) state.currentPage = 1;
   updateSavedButtonLabel();
   const savedMap = loadSavedDecisions();
 
@@ -609,9 +613,11 @@ function renderSources(sources) {
 function renderDecisions() {
   const listEl = $("decisionsList");
   const emptyEl = $("emptyState");
+  const pagBar = $("paginationBar");
 
   if (!state.decisions.length) {
     listEl.innerHTML = "";
+    if (pagBar) pagBar.classList.add("hidden");
     const fetchBtn = $("btnFetchStateLive");
     if (fetchBtn) {
       const isState = state.jurisdiction !== "ALL" && state.jurisdiction !== "CENTER";
@@ -623,7 +629,18 @@ function renderDecisions() {
   }
   emptyEl.classList.add("hidden");
 
-  listEl.innerHTML = state.decisions
+  const totalItems = state.decisions.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / PAGE_SIZE));
+  if (state.currentPage > totalPages) state.currentPage = totalPages;
+  if (state.currentPage < 1) state.currentPage = 1;
+
+  const startIdx = (state.currentPage - 1) * PAGE_SIZE;
+  const visibleItems = state.decisions.slice(startIdx, startIdx + PAGE_SIZE);
+  const endIdx = startIdx + visibleItems.length;
+
+  renderPagination(pagBar, startIdx + 1, endIdx, totalItems, totalPages);
+
+  listEl.innerHTML = visibleItems
     .map((d) => {
       const band = scoreBand(d.confidence_score);
       const isOpen = state.expandedIds.has(d.id);
@@ -828,8 +845,70 @@ function renderDecisions() {
   syncExpandAllLabel();
 }
 
+function getVisibleSlice() {
+  const startIdx = (state.currentPage - 1) * PAGE_SIZE;
+  return state.decisions.slice(startIdx, startIdx + PAGE_SIZE);
+}
+
+function renderPagination(pagBar, fromNum, toNum, totalItems, totalPages) {
+  if (!pagBar) return;
+  if (totalPages <= 1) {
+    pagBar.classList.add("hidden");
+    return;
+  }
+  pagBar.classList.remove("hidden");
+  $("paginationInfo").textContent =
+    `Showing ${fromNum.toLocaleString("en-IN")}–${toNum.toLocaleString("en-IN")} of ${totalItems.toLocaleString("en-IN")} decisions (Page ${state.currentPage} of ${totalPages})`;
+
+  const cur = state.currentPage;
+  const pages = [];
+  const addPage = (p) => {
+    if (p >= 1 && p <= totalPages && !pages.includes(p)) pages.push(p);
+  };
+  addPage(1);
+  for (let p = cur - 1; p <= cur + 1; p++) addPage(p);
+  addPage(totalPages);
+  pages.sort((a, b) => a - b);
+
+  const controls = [];
+  controls.push(
+    `<button type="button" class="page-btn" data-page="${cur - 1}" ${cur === 1 ? "disabled" : ""} aria-label="Previous page">&lsaquo; Prev</button>`
+  );
+  let prev = 0;
+  for (const p of pages) {
+    if (prev && p - prev > 1) {
+      controls.push(`<span class="page-ellipsis" aria-hidden="true">&hellip;</span>`);
+    }
+    controls.push(
+      `<button type="button" class="page-btn ${p === cur ? "active" : ""}" data-page="${p}" ${p === cur ? 'aria-current="page"' : ""}>${p}</button>`
+    );
+    prev = p;
+  }
+  controls.push(
+    `<button type="button" class="page-btn" data-page="${cur + 1}" ${cur === totalPages ? "disabled" : ""} aria-label="Next page">Next &rsaquo;</button>`
+  );
+
+  const controlsEl = $("paginationControls");
+  controlsEl.innerHTML = controls.join("");
+  controlsEl.querySelectorAll("[data-page]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const target = Number(btn.dataset.page);
+      if (target < 1 || target > totalPages || target === state.currentPage) return;
+      state.currentPage = target;
+      renderDecisions();
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      const listTop = $("decisionsList");
+      if (listTop) {
+        const y = Math.max(0, listTop.getBoundingClientRect().top + window.scrollY - 120);
+        window.scrollTo({ top: y, behavior: reduced ? "auto" : "smooth" });
+      }
+    });
+  });
+}
+
 function syncExpandAllLabel() {
-  const allOpen = state.decisions.length > 0 && state.decisions.every((d) => state.expandedIds.has(d.id));
+  const visible = getVisibleSlice();
+  const allOpen = visible.length > 0 && visible.every((d) => state.expandedIds.has(d.id));
   state.allExpanded = allOpen;
   $("toggleAllLabel").textContent = allOpen ? "Collapse All" : "Expand All";
 }
@@ -841,7 +920,7 @@ function updateSyncButtonLabel() {
   if (!labelSpan) return;
   if (state.jurisdiction === "ALL") {
     labelSpan.textContent = "Sync Live Feeds";
-    btn.title = "Sync live RSS feeds across Center and all featured states";
+    btn.title = "Sync live RSS feeds across Center and all 32 states and UTs";
   } else if (state.jurisdiction === "CENTER") {
     labelSpan.textContent = "Sync Center";
     btn.title = "Sync live RSS feeds for Central Government decisions only";
@@ -1315,10 +1394,11 @@ function bindEvents() {
   });
 
   $("btnToggleAll").addEventListener("click", () => {
+    const visible = getVisibleSlice();
     if (state.allExpanded) {
-      state.expandedIds.clear();
+      visible.forEach((d) => state.expandedIds.delete(d.id));
     } else {
-      state.decisions.forEach((d) => state.expandedIds.add(d.id));
+      visible.forEach((d) => state.expandedIds.add(d.id));
     }
     renderDecisions();
   });

@@ -13,6 +13,7 @@ import hashlib
 import html
 import re
 import threading
+import time
 import xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta, timezone
@@ -201,26 +202,36 @@ def _title_tokens(text: str, for_cluster: bool = False) -> set[str]:
 
 
 def cluster_articles(articles: list[dict[str, Any]], similarity_threshold: float = 0.36) -> list[list[dict[str, Any]]]:
-    """Group articles reporting the same government decision using distinctive token overlap."""
-    clusters: list[tuple[set[str], list[dict[str, Any]]]] = []
+    """Group articles reporting the same government decision within the same jurisdiction.
+
+    Matches against each cluster's anchor tokens (instead of union-chaining) to prevent
+    large cross-feed syncs from snowballing unrelated stories together.
+    """
+    clusters: list[tuple[str, set[str], list[dict[str, Any]]]] = []
     for art in articles:
         toks = _title_tokens(art["title"], for_cluster=True)
         if not toks:
             continue
+        jur = detect_jurisdiction(
+            art["title"],
+            art.get("excerpt", ""),
+            default=art.get("default_jurisdiction", "CENTER"),
+        )
         best_idx = -1
         best_sim = 0.0
-        for idx, (ctoks, _) in enumerate(clusters):
-            union = len(toks | ctoks)
-            sim = len(toks & ctoks) / union if union else 0.0
+        for idx, (cjur, anchor_toks, _) in enumerate(clusters):
+            if cjur != jur:
+                continue
+            union = len(toks | anchor_toks)
+            sim = len(toks & anchor_toks) / union if union else 0.0
             if sim > best_sim:
                 best_sim = sim
                 best_idx = idx
         if best_idx >= 0 and best_sim >= similarity_threshold:
-            clusters[best_idx][1].append(art)
-            clusters[best_idx] = (clusters[best_idx][0] | toks, clusters[best_idx][1])
+            clusters[best_idx][2].append(art)
         else:
-            clusters.append((toks, [art]))
-    return [arts for _, arts in clusters]
+            clusters.append((jur, toks, [art]))
+    return [arts for _, _, arts in clusters]
 
 
 def build_decision_from_cluster(cluster: list[dict[str, Any]], origin: str = "live") -> dict[str, Any]:
@@ -324,7 +335,7 @@ def build_decision_from_cluster(cluster: list[dict[str, Any]], origin: str = "li
 
 def sync_live_feeds(
     timeout: int = 12,
-    max_per_feed: int = 40,
+    max_per_feed: int = 100,
     retention_days: int | None = None,
     jurisdiction: str | None = None,
     db_path=None,
@@ -354,12 +365,20 @@ def sync_live_feeds(
 
 
 def _fetch_one_feed(feed: dict[str, str], headers: dict[str, str], timeout: int, max_per_feed: int) -> tuple[list[dict[str, Any]], str | None]:
-    try:
-        resp = requests.get(feed["url"], headers=headers, timeout=timeout)
-        resp.raise_for_status()
-        return _parse_rss_xml(resp.content, feed)[:max_per_feed], None
-    except Exception as exc:  # noqa: BLE001
-        return [], f"{feed['name']}: {type(exc).__name__}"
+    last_exc: Exception | None = None
+    for attempt in range(2):
+        try:
+            resp = requests.get(feed["url"], headers=headers, timeout=timeout)
+            if resp.status_code in (429, 502, 503, 504) and attempt == 0:
+                time.sleep(0.8)
+                continue
+            resp.raise_for_status()
+            return _parse_rss_xml(resp.content, feed)[:max_per_feed], None
+        except Exception as exc:  # noqa: BLE001
+            last_exc = exc
+            if attempt == 0:
+                time.sleep(0.5)
+    return [], f"{feed['name']}: {type(last_exc).__name__}"
 
 
 def _sync_live_feeds_locked(

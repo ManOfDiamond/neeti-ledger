@@ -291,7 +291,7 @@ def query_decisions(
     search: str = "",
     bookmarked_only: bool = False,
     sort: str = "latest",
-    limit: int = 400,
+    limit: int = 2500,
     db_path=None,
 ) -> dict[str, Any]:
     clauses: list[str] = []

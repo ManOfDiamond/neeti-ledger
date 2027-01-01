@@ -203,7 +203,7 @@ RSS_FEEDS: list[dict[str, str]] = [
         "default_jurisdiction": "AUTO",
         "multi_source": "1",
     },
-    *[build_state_feed(st, days=90) for st in FEATURED_STATE_NAMES],
+    *[build_state_feed(st, days=90) for st in ALL_STATES_AND_UTS],
     {
         "name": "The Hindu - National",
         "domain": "thehindu.com",

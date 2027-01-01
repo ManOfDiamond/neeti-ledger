@@ -21,7 +21,7 @@ A civic-tech news platform built with a **Python backend** and **SQLite ledger**
   - Expanding any headline reveals the plain-language brief, *"What Changes for You"* takeaways, key metadata grid, 4-part score breakdown, verified source cards (with publish timestamps and a **`First reported`** badge), copy-brief, and bookmark controls.
 - **Political Noise Classifier & Live RSS Pipeline**
   - Filters out election rallies, partisan attacks, opinion columns, and unacted promises.
-  - Polls **18 verified English RSS feeds in parallel** (PIB official releases, Union Cabinet/Parliament/Gazette wire, State Cabinets/DIPR wire, dedicated per-state feeds for all 10 featured states, *The Hindu* National & States, *The Indian Express*, *The Economic Times* Economy Policy, and *Mint*).
+  - Polls **40 verified English RSS feeds in parallel** (PIB official releases, Union Cabinet/Parliament/Gazette wire, State Cabinets/DIPR wire, dedicated per-state feeds for all 32 Indian states and UTs, *The Hindu* National & States, *The Indian Express*, *The Economic Times* Economy Policy, and *Mint*).
   - **Tab-scoped manual sync**: Button dynamically changes to **Sync Live Feeds** (`All`), **Sync Center** (`Center`), or **Sync \<State\>** (any state/UT tab).
   - **Background auto-sync & retention pruning** (local/persistent deployments): Refreshes every 30 minutes and prunes unbookmarked live entries older than 90 days (preserving bookmarks, submitted entries, and the curated baseline archive).
 - **Theme Switcher & Reader Polish**
@@ -129,7 +129,7 @@ neeti-ledger/
 │   └── index.py              # Vercel serverless Python entrypoint
 ├── backend/
 │   ├── app.py                # HTTP server, REST API & cron guard
-│   ├── config.py             # Jurisdictions, source registry, 18 live RSS feeds
+│   ├── config.py             # Jurisdictions, source registry, 40 live RSS feeds
 │   ├── classifier.py         # Government-decision vs rhetoric filter & jurisdiction detector
 │   ├── confidence.py         # 4-factor multi-source confidence score engine
 │   ├── summarizer.py         # Extractive plain-language summarizer & takeaways

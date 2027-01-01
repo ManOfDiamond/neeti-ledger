@@ -212,6 +212,36 @@ class TestSummarizerAndClustering(unittest.TestCase):
         self.assertEqual(merged["first_reported_at"], "2027-01-01T06:15:00+00:00")
         self.assertEqual(merged["decision_date"], "2027-01-01")
 
+    def test_all_states_covered_in_rss_feeds_and_no_cross_state_merge(self) -> None:
+        from backend.config import ALL_STATES_AND_UTS, RSS_FEEDS
+
+        covered = {f["default_jurisdiction"] for f in RSS_FEEDS}
+        missing = [s for s in ALL_STATES_AND_UTS if s not in covered]
+        self.assertEqual(missing, [], f"States missing from RSS_FEEDS: {missing}")
+
+        cross_state = [
+            {
+                "title": "Bihar cabinet approves rural drinking water pipeline expansion",
+                "excerpt": "Covers villages.",
+                "domain": "thehindu.com",
+                "name": "The Hindu",
+                "url": "https://thehindu.com/",
+                "published_at": "2027-01-01T06:00:00+00:00",
+                "default_jurisdiction": "Bihar",
+            },
+            {
+                "title": "Assam cabinet approves rural drinking water pipeline expansion",
+                "excerpt": "Covers villages.",
+                "domain": "indianexpress.com",
+                "name": "Indian Express",
+                "url": "https://indianexpress.com/",
+                "published_at": "2027-01-01T06:05:00+00:00",
+                "default_jurisdiction": "Assam",
+            },
+        ]
+        clusters = cluster_articles(cross_state)
+        self.assertEqual(len(clusters), 2)
+
 
 class TestApiIntegration(unittest.TestCase):
     def setUp(self) -> None:
