@@ -1,5 +1,7 @@
 # NeetiLedger: Verified Government Decisions & Policy Reforms
 
+[![CI](https://github.com/ManOfDiamond/neeti-ledger/actions/workflows/ci.yml/badge.svg?branch=master)](https://github.com/ManOfDiamond/neeti-ledger/actions/workflows/ci.yml)
+
 A civic-tech news platform built with a **Python backend** and **SQLite ledger** that surfaces **only concrete political and government decisions** (bills, cabinet approvals, gazette notifications, budgets, welfare schemes, and regulatory orders) for common citizens, filtered free of partisan rhetoric.
 
 ---
