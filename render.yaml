@@ -1,0 +1,24 @@
+# Render Blueprint for NeetiLedger
+# https://render.com/docs/blueprint-spec
+# Note: Persistent disks require a paid plan (starter or above).
+# For the free tier, remove the `disk` block and change `NEETI_DB_PATH` to `data/neeti_ledger.db`.
+
+services:
+  - type: web
+    name: neeti-ledger
+    runtime: python
+    plan: starter
+    buildCommand: pip install -r requirements.txt
+    startCommand: python3 run.py --host 0.0.0.0 --port $PORT --sync --sync-interval 30 --retention-days 90
+    healthCheckPath: /api/health
+    envVars:
+      - key: NEETI_DB_PATH
+        value: /var/data/neeti_ledger.db
+      - key: NEETI_SYNC_INTERVAL_MIN
+        value: "30"
+      - key: NEETI_RETENTION_DAYS
+        value: "90"
+    disk:
+      name: neeti-data
+      mountPath: /var/data
+      sizeGB: 1
