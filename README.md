@@ -106,7 +106,7 @@ Render runs the full persistent Python server (`run.py`) with zero code changes,
 5. *(Recommended for permanent SQLite storage, requires Starter plan or higher)*:
    - Under **Disks**, add a **1 GB** disk mounted at `/var/data` (named `neeti-data`).
    - Under **Environment Variables**, set:
-     - `NEETI_DB_PATH=/var/data/neeti_ledger.db`
+     - `NEETI_DB_PATH=data/neeti_ledger.db`
      - `NEETI_SYNC_INTERVAL_MIN=30`
      - `NEETI_RETENTION_DAYS=90`
 6. Click **Create Web Service**. Render will build, run the initial live sync, enable the 30-minute background auto-sync, and give you a live `https://*.onrender.com` URL.
