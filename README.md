@@ -4,6 +4,11 @@
 
 A civic-tech news platform built with a **Python backend** and **SQLite ledger** that surfaces **only concrete political and government decisions** (bills, cabinet approvals, gazette notifications, budgets, welfare schemes, and regulatory orders) for common citizens, filtered free of partisan rhetoric.
 
+
+## Demo video
+
+[Watch the demo](https://manofdiamond.vercel.app/neetiledger-demo.webm)
+
 ---
 
 ## Features
